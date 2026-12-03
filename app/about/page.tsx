@@ -34,7 +34,8 @@ export default function AboutPage() {
     };
   }, []);
 
-  const fromDrive = bios[language];
+  // Los Docs están en español: si el idioma UI no tiene copy, usamos el español de Drive.
+  const fromDrive = bios[language] || bios.es;
   const mini = fromDrive?.mini || t.about.miniBio;
   const full = fromDrive?.full.trim() ? fromDrive.full : t.about.fullBio;
   const hasFull = full.trim().length > 0;
