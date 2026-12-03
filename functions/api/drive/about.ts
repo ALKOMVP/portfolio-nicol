@@ -20,18 +20,32 @@ const TEXT_MIME_TYPES = new Set([
   'text/x-markdown',
 ]);
 
+const DEFAULT_ABOUT_DOC_ID = '1-x82bN0PjWHMfFnpRbbmxJz9yZ9AOuZn87vTudROeug';
+
 export async function onRequestGet(context: {
   env: {
     GOOGLE_DRIVE_ABOUT_FOLDER_ID?: string;
+    GOOGLE_DRIVE_ABOUT_DOC_ID?: string;
     GOOGLE_API_KEY?: string;
   };
 }) {
   try {
     const folderId = context.env.GOOGLE_DRIVE_ABOUT_FOLDER_ID;
     const apiKey = context.env.GOOGLE_API_KEY;
+    const docId = context.env.GOOGLE_DRIVE_ABOUT_DOC_ID || DEFAULT_ABOUT_DOC_ID;
+
+    const bios: Partial<Record<AboutLanguage, AboutCopy>> = {};
+    const docText = await readPublicGoogleDoc(docId, apiKey);
+    if (docText) {
+      const parsed = parseAboutDocument(docText);
+      if (parsed) bios.es = parsed;
+    }
 
     if (!folderId) {
-      return json({ error: 'GOOGLE_DRIVE_ABOUT_FOLDER_ID not configured' }, 500);
+      if (!bios.es) {
+        return json({ error: 'GOOGLE_DRIVE_ABOUT_FOLDER_ID not configured' }, 500);
+      }
+      return json(bios, 200);
     }
 
     const query = `'${folderId}' in parents and trashed=false`;
@@ -47,6 +61,7 @@ export async function onRequestGet(context: {
     if (!listResponse.ok) {
       const details = await listResponse.text();
       console.error('Google Drive API error:', details);
+      if (bios.es) return json(bios, 200);
       return json(
         {
           error: 'Failed to fetch about text from Google Drive',
@@ -63,7 +78,6 @@ export async function onRequestGet(context: {
       TEXT_MIME_TYPES.has(file.mimeType)
     );
 
-    const bios: Partial<Record<AboutLanguage, AboutCopy>> = {};
     const unlabeled: AboutCopy[] = [];
 
     for (const file of files) {
@@ -93,6 +107,21 @@ export async function onRequestGet(context: {
     console.error('Error fetching about text from Google Drive:', error);
     return json({ error: 'Failed to fetch about text from Google Drive' }, 500);
   }
+}
+
+async function readPublicGoogleDoc(id: string, apiKey?: string): Promise<string | null> {
+  if (apiKey) {
+    const response = await fetch(
+      `https://www.googleapis.com/drive/v3/files/${id}/export?mimeType=text/plain&key=${encodeURIComponent(apiKey)}`
+    );
+    if (response.ok) return response.text();
+  }
+
+  const response = await fetch(`https://docs.google.com/document/d/${id}/export?format=txt`);
+  if (!response.ok) return null;
+  const text = await response.text();
+  if (!text.trim() || text.includes('<html')) return null;
+  return text;
 }
 
 async function readDriveFile(file: DriveFile, apiKey?: string): Promise<string | null> {

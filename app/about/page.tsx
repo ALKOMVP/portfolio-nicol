@@ -36,7 +36,7 @@ export default function AboutPage() {
 
   const fromDrive = bios[language];
   const mini = fromDrive?.mini || t.about.miniBio;
-  const full = fromDrive ? fromDrive.full : t.about.fullBio;
+  const full = fromDrive?.full.trim() ? fromDrive.full : t.about.fullBio;
   const hasFull = full.trim().length > 0;
 
   const handleToggle = () => {
