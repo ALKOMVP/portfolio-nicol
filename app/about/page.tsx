@@ -46,20 +46,24 @@ export default function AboutPage() {
   return (
     <div className="min-h-screen pt-16 pb-20 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto">
+        {/* Header */}
         <div className="text-center mb-12 mt-8">
           <h1 className="text-5xl md:text-6xl font-bold mb-4 gradient-text">
             {t.about.title}
           </h1>
         </div>
 
+        {/* Contenido */}
         <div className="glass rounded-2xl p-8 md:p-12 hover-glow">
           <div className="prose prose-invert max-w-none">
+            {/* Mini Bio */}
             <div className={`transition-all duration-500 ease-in-out ${isExpanded ? 'mb-6' : ''}`}>
               <p className="text-lg md:text-xl text-gray-300 leading-relaxed">
                 {mini}
               </p>
             </div>
 
+            {/* Bio Completa (Expandible) */}
             {hasFull && (
             <div
               className={`overflow-hidden transition-all duration-500 ease-in-out ${
@@ -81,6 +85,7 @@ export default function AboutPage() {
             </div>
             )}
 
+            {/* Botón Ver más/menos */}
             {hasFull && (
             <div className="mt-8 flex justify-center">
               <button

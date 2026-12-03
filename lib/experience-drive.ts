@@ -34,29 +34,12 @@ const LANGUAGE_TOKENS: Record<AboutLanguage, string[]> = {
   pt: ['pt', 'portugues', 'portuguese'],
 };
 
-const TYPE_BY_LABEL: Record<string, ExperienceType> = {
-  festival: 'festival',
-  teatro: 'theater',
-  theater: 'theater',
-  'espacio cultural': 'cultural',
-  'espaco cultural': 'cultural',
-  'cultural space': 'cultural',
-  cultural: 'cultural',
-  convencion: 'convention',
-  convention: 'convention',
-  investigacion: 'research',
-  research: 'research',
-  pesquisa: 'research',
-  residencia: 'residency',
-  residency: 'residency',
-};
-
 const LABELS = {
-  type: ['tipo', 'type', 'categoria', 'category'],
-  date: ['ano', 'year', 'fecha', 'date'],
+  type: ['tipo de evento', 'tipo', 'type', 'categoria', 'category'],
+  date: ['fecha', 'ano', 'year', 'date'],
   location: ['lugar', 'location', 'cidade', 'city', 'donde'],
-  title: ['titulo', 'title', 'nombre', 'name'],
-  description: ['texto', 'descripcion', 'description'],
+  eventName: ['nombre del evento', 'nombre', 'name', 'titulo', 'title'],
+  description: ['descripcion', 'texto', 'description'],
 };
 
 export function fold(value: string): string {
@@ -92,118 +75,73 @@ export function parseExperienceDocument(raw: string): DriveEvent[] {
   const text = raw
     .replace(/^\uFEFF/, '')
     .replace(/\r\n/g, '\n')
-    .replace(/\r/g, '\n')
-    .trim();
+    .replace(/\r/g, '\n');
 
-  if (!text) return [];
+  const lines = text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !/^_{3,}$/.test(line) && fold(line) !== 'experiencia');
 
-  return splitBlocks(text)
-    .map(parseBlock)
-    .filter((event): event is DriveEvent => event !== null)
+  const drafts: Array<{
+    title: string;
+    type?: string;
+    date?: string;
+    location?: string;
+    description?: string;
+    eventName?: string;
+  }> = [];
+
+  let current: (typeof drafts)[number] | null = null;
+
+  const flush = () => {
+    if (current) drafts.push(current);
+    current = null;
+  };
+
+  for (const line of lines) {
+    const label = matchLabel(line);
+    if (label) {
+      if (!current) current = { title: '' };
+      if (label.key === 'type') current.type = label.value;
+      if (label.key === 'date') current.date = label.value;
+      if (label.key === 'location') current.location = label.value;
+      if (label.key === 'description') current.description = label.value;
+      if (label.key === 'eventName') current.eventName = label.value;
+      continue;
+    }
+
+    flush();
+    current = { title: line };
+  }
+  flush();
+
+  return drafts
+    .map((draft) =>
+      event({
+        title: draft.title || draft.eventName || '',
+        type: draft.type || 'festival',
+        date: draft.date || '',
+        location: draft.location || '',
+        description: draft.description || '',
+      })
+    )
+    .filter((item): item is DriveEvent => item !== null)
     .slice(0, 100);
 }
 
-function splitBlocks(text: string): string[] {
-  if (/\n\s*\n/.test(text)) {
-    return text
-      .split(/\n\s*\n/)
-      .map((block) => block.trim())
-      .filter(Boolean);
-  }
-
-  const lines = text.split('\n');
-  const blocks: string[][] = [];
-  let current: string[] = [];
-  const startsEvent = /^(tipo|type|categoria|category)\s*:/i;
-
-  for (const line of lines) {
-    if (startsEvent.test(line.trim()) && current.some((item) => item.trim())) {
-      blocks.push(current);
-      current = [line];
-    } else {
-      current.push(line);
+function matchLabel(
+  line: string
+): { key: keyof typeof LABELS; value: string } | null {
+  const folded = fold(line);
+  for (const key of Object.keys(LABELS) as Array<keyof typeof LABELS>) {
+    for (const name of LABELS[key]) {
+      const prefix = `${name}:`;
+      if (!folded.startsWith(prefix)) continue;
+      const value = line.slice(line.indexOf(':') + 1).trim();
+      return { key, value };
     }
-  }
-
-  if (current.some((item) => item.trim())) blocks.push(current);
-  return blocks.map((block) => block.join('\n').trim()).filter(Boolean);
-}
-
-function parseBlock(block: string): DriveEvent | null {
-  const lines = block
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
-  if (lines.length === 0) return null;
-
-  const piped = lines[0].match(/^(.+?)\s*\|\s*([^|]+?)\s*\|\s*(.+)$/);
-  if (piped) {
-    const title = lines[1]?.trim();
-    if (!title) return null;
-    return event({
-      type: piped[1],
-      date: piped[2],
-      location: piped[3],
-      title,
-      description: lines.slice(2).join('\n'),
-    });
-  }
-
-  const type = labeled(lines, LABELS.type);
-  const date = labeled(lines, LABELS.date);
-  const location = labeled(lines, LABELS.location);
-  const title = labeled(lines, LABELS.title);
-  const description = labeledRemainder(lines, LABELS.description);
-  if (!type && !date && !title) return null;
-
-  return event({
-    type: type ?? 'festival',
-    date: date ?? '',
-    location: location ?? '',
-    title: title ?? '',
-    description,
-  });
-}
-
-function labeled(lines: string[], names: string[]): string | null {
-  const name = names.join('|');
-  const pattern = new RegExp(`^(?:${name})\\s*:\\s*(.*)$`, 'i');
-  for (const line of lines) {
-    const match = fold(line).match(pattern);
-    if (!match) continue;
-    const original = line.slice(line.indexOf(':') + 1).trim();
-    return original || null;
   }
   return null;
-}
-
-function labeledRemainder(lines: string[], names: string[]): string {
-  const name = names.join('|');
-  const pattern = new RegExp(`^(?:${name})\\s*:\\s*(.*)$`, 'i');
-  const collected: string[] = [];
-  let reading = false;
-
-  for (const line of lines) {
-    const match = fold(line).match(pattern);
-    if (match) {
-      reading = true;
-      const original = line.slice(line.indexOf(':') + 1).trim();
-      if (original) collected.push(original);
-      continue;
-    }
-    if (!reading) continue;
-    if (isAnyLabel(line)) break;
-    collected.push(line.trim());
-  }
-
-  return collected.join('\n').trim();
-}
-
-function isAnyLabel(line: string): boolean {
-  const folded = fold(line);
-  return Object.values(LABELS).some((names) =>
-    new RegExp(`^(?:${names.join('|')})\\s*:`).test(folded)
-  );
 }
 
 function event(input: {
@@ -234,8 +172,40 @@ export function yearOf(date: string): number {
 
 export function normalizeType(value: string): ExperienceType | string {
   const folded = fold(value);
-  return TYPE_BY_LABEL[folded] ?? cap(value.trim(), 40);
+
+  if (folded.includes('residencia') || folded.includes('residency')) return 'residency';
+  if (folded.includes('convencion') || folded.includes('convention')) return 'convention';
+  if (folded.includes('investigacion') || folded.includes('research') || folded.includes('pesquisa')) {
+    return 'research';
+  }
+  if (
+    folded.includes('espacio cultural') ||
+    folded.includes('espaco cultural') ||
+    folded.includes('programacion cultural') ||
+    folded.includes('cultural space')
+  ) {
+    return 'cultural';
+  }
+  if (folded.includes('teatro') || folded.includes('theater')) return 'theater';
+  if (folded.includes('artes escenicas') && !folded.includes('calle')) return 'theater';
+  if (folded.includes('festival') || folded.includes('calle')) return 'festival';
+  if (folded.includes('cultural')) return 'cultural';
+
+  return TYPE_BY_EXACT[folded] ?? cap(value.trim(), 40);
 }
+
+const TYPE_BY_EXACT: Record<string, ExperienceType> = {
+  festival: 'festival',
+  teatro: 'theater',
+  theater: 'theater',
+  cultural: 'cultural',
+  convencion: 'convention',
+  convention: 'convention',
+  investigacion: 'research',
+  research: 'research',
+  residencia: 'residency',
+  residency: 'residency',
+};
 
 function cap(value: string, max: number): string {
   return value.length > max ? value.slice(0, max) : value;

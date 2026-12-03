@@ -45,16 +45,17 @@ export default function ExperienciaPage() {
     };
   }, []);
 
+  const driveEvents = fromDrive[language] ?? fromDrive.es ?? [];
+  const source = driveEvents.length > 0 ? driveEvents : (t.experience.events as Event[]);
   const seen = new Set<string>();
-  const combined: Event[] = [];
-  for (const event of [...(fromDrive[language] ?? []), ...(t.experience.events as Event[])]) {
-    const key = fold(event.title);
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    combined.push(event);
-  }
-
-  const events = combined.sort((a, b) => yearOf(b.date) - yearOf(a.date));
+  const events = source
+    .filter((event) => {
+      const key = fold(event.title);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => yearOf(b.date) - yearOf(a.date));
 
   const getTypeColor = (type: EventType | string) => {
     switch (type) {

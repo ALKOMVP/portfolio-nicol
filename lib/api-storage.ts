@@ -107,9 +107,6 @@ export async function getGoogleDriveAbout(): Promise<AboutDriveResult> {
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      if (errorData.error === 'GOOGLE_DRIVE_ABOUT_FOLDER_ID not configured') {
-        return { status: 'missing' };
-      }
       console.error('Failed to fetch Google Drive about text:', {
         status: response.status,
         error: errorData,
@@ -139,9 +136,6 @@ export async function getGoogleDriveExperience(): Promise<ExperienceDriveResult>
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      if (errorData.error === 'GOOGLE_DRIVE_EXPERIENCE_FOLDER_ID not configured') {
-        return { status: 'missing' };
-      }
       console.error('Failed to fetch Google Drive experience:', {
         status: response.status,
         error: errorData,
