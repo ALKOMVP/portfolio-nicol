@@ -1,31 +1,19 @@
-# Deploy de portfolio-nicol (Pages + dominio)
+# Deploy portfolio-nicol
 
-`nicolmena.com` está en **Cloudflare Pages**. El deploy correcto es:
+Workers Builds usa:
 
 ```bash
 npm run build
-npx wrangler pages deploy out --project-name=portfolio-nicol
+npx wrangler deploy
 ```
 
-## Ajuste único en el dashboard (obligatorio)
+El Worker sirve `out/` y `/api/*`. En `wrangler.toml` hay rutas a `nicolmena.com/*` para que el dominio use este Worker.
 
-Workers Builds hoy corre `npx wrangler deploy` (eso publica el Worker en workers.dev, no el dominio).
+## Variables en el Worker (Settings → Variables)
 
-Cambialo así:
+Copiá desde Pages si faltan:
 
-1. https://dash.cloudflare.com → **Workers & Pages** → **portfolio-nicol**
-2. **Settings** → **Builds**
-3. **Deploy command** → poné exactamente:
+- `GOOGLE_API_KEY` (necesaria para fotos/videos)
+- `FORMSPREE_URL` (contacto)
 
-```text
-npx wrangler pages deploy out --project-name=portfolio-nicol
-```
-
-4. Guardá
-5. **Retry** del último build, o hacé un push a `main`
-
-## Qué queda en el repo
-
-- `functions/api/*` → APIs de Drive y contacto (Pages Functions)
-- `out/` → sitio estático de Next (`output: 'export'`)
-- `worker/` → opcional / no se usa en este camino Pages
+Las carpetas de fotos/videos tienen default en código si no hay variable.

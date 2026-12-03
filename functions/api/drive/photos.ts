@@ -1,3 +1,5 @@
+const DEFAULT_PHOTOS_FOLDER_ID = '1xybpLe_pRDU0Unf3j3XCfJtJ0LgpGJ8d';
+
 export async function onRequestGet(context: {
   request: Request;
   env: {
@@ -6,7 +8,7 @@ export async function onRequestGet(context: {
   };
 }) {
   try {
-    const folderId = context.env.GOOGLE_DRIVE_PHOTOS_FOLDER_ID;
+    const folderId = context.env.GOOGLE_DRIVE_PHOTOS_FOLDER_ID || DEFAULT_PHOTOS_FOLDER_ID;
     const apiKey = context.env.GOOGLE_API_KEY;
 
     if (!folderId) {

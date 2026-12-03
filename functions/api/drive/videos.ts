@@ -1,3 +1,5 @@
+const DEFAULT_VIDEOS_FOLDER_ID = '18ef9eP5TwBPEiQxxF8yRtKsZJKj18ZtV';
+
 export async function onRequestGet(context: {
   request: Request;
   env: {
@@ -6,7 +8,7 @@ export async function onRequestGet(context: {
   };
 }) {
   try {
-    const folderId = context.env.GOOGLE_DRIVE_FOLDER_ID;
+    const folderId = context.env.GOOGLE_DRIVE_FOLDER_ID || DEFAULT_VIDEOS_FOLDER_ID;
     const apiKey = context.env.GOOGLE_API_KEY;
 
     if (!folderId) {
