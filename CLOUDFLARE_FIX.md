@@ -1,29 +1,35 @@
 # Cloudflare Workers Builds (portfolio-nicol)
 
-Este repo se despliega con **Workers Builds** usando:
+Deploy de producción: `npm run build` → `npx wrangler deploy`.
 
-```bash
-npm run build
-npx wrangler deploy
-```
+## Estado actual
 
-## Configuración en el repo
+- Worker + assets en `wrangler.toml` (`main = worker/index.ts`, `[assets] directory = ./out`).
+- Build de `main` OK; sitio nuevo en `https://portfolio-nicol.alkomvp.workers.dev`.
+- `nicolmena.com` sigue apuntando al proyecto **Pages** viejo (sin Sobre mí / Experiencia desde Docs).
 
-- `wrangler.toml` define un Worker con `main = "worker/index.ts"` y assets estáticos en `./out` (export de Next.js).
-- `worker/index.ts` enruta `/api/*` a los handlers de `functions/api/*` (Drive, contacto) y el resto lo sirve desde `ASSETS`.
-- Build de Next: `output: 'export'` → carpeta `out`.
+## Cortar el dominio a Workers (dashboard)
 
-## Comandos locales
+1. En **Workers & Pages** → proyecto Pages que tiene `nicolmena.com` → **Custom domains** → quitar `nicolmena.com` y `www` si aplica.
+2. En DNS de la zona, borrar el CNAME de Pages si quedó.
+3. Abrir el Worker **portfolio-nicol** → **Settings** → **Domains & Routes** → **Add** → **Custom Domain** → `nicolmena.com` (y `www` si lo usás).
+4. Antes del cutover, copiar al Worker las mismas variables/secrets de Pages:
+   - `GOOGLE_API_KEY`
+   - `GOOGLE_DRIVE_PHOTOS_FOLDER_ID`
+   - `GOOGLE_DRIVE_FOLDER_ID`
+   - `GOOGLE_DRIVE_HOME_FOLDER_ID` (si aplica)
+   - `FORMSPREE_URL`
+5. Verificar:
+   - `https://nicolmena.com/api/drive/about` → JSON
+   - `https://nicolmena.com/api/drive/experience` → JSON
+   - Fotos / videos / contacto como antes
+
+## Local
 
 ```bash
 npm install
 npm run build
-npx wrangler deploy --dry-run   # valida el bundle sin publicar
-npm run deploy                  # publica (necesita credenciales CF)
+npx wrangler deploy --dry-run
 ```
 
-## Si el deploy falla con “Missing entry-point”
-
-Significa que Cloudflare estaba tratando el proyecto como Pages (`pages_build_output_dir`) pero el comando de deploy es `wrangler deploy` (Workers). Con el `wrangler.toml` actual (Worker + `[assets]`) ese comando es el correcto.
-
-No hace falta cambiar el dashboard a `wrangler pages deploy` mientras se mantenga esta configuración.
+No hace falta `wrangler pages deploy` con esta config.
