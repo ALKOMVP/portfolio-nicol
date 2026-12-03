@@ -4,6 +4,7 @@ import {
   type AboutCopy,
   type AboutLanguage,
 } from '../../../lib/about-bio';
+import { isExperienceFileName } from '../../../lib/experience-drive';
 
 interface DriveFile {
   id: string;
@@ -66,6 +67,8 @@ export async function onRequestGet(context: {
     const unlabeled: AboutCopy[] = [];
 
     for (const file of files) {
+      if (isExperienceFileName(file.name)) continue;
+
       const text = await readDriveFile(file, apiKey);
       if (text == null) continue;
 

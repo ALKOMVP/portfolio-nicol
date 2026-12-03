@@ -1,6 +1,9 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { getGoogleDriveExperience, type ExperienceByLanguage } from '@/lib/api-storage';
+import { fold, yearOf } from '@/lib/experience-drive';
 
 type EventType = 'festival' | 'theater' | 'cultural' | 'convention' | 'research' | 'residency';
 
@@ -10,21 +13,50 @@ interface Event {
   date: string;
   location: string;
   description: string;
-  type: EventType;
+  type: EventType | string;
 }
 
 export default function ExperienciaPage() {
-  const { t } = useLanguage();
-  
-  // Usar los eventos de las traducciones con cast de tipo y ordenar por fecha (más reciente primero)
-  const events: Event[] = [...(t.experience.events as Event[])].sort((a, b) => {
-    // Comparar por año (más reciente primero)
-    const yearA = parseInt(a.date);
-    const yearB = parseInt(b.date);
-    return yearB - yearA;
-  });
+  const { t, language } = useLanguage();
+  const [fromDrive, setFromDrive] = useState<ExperienceByLanguage>({});
 
-  const getTypeColor = (type: EventType) => {
+  useEffect(() => {
+    let cancelled = false;
+    let stop = false;
+
+    const load = async () => {
+      const result = await getGoogleDriveExperience();
+      if (cancelled) return;
+      if (result.status === 'missing') {
+        stop = true;
+        return;
+      }
+      if (result.status === 'ok') setFromDrive(result.events);
+    };
+
+    load();
+    const interval = setInterval(() => {
+      if (!stop) load();
+    }, 20000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, []);
+
+  const seen = new Set<string>();
+  const combined: Event[] = [];
+  for (const event of [...(fromDrive[language] ?? []), ...(t.experience.events as Event[])]) {
+    const key = fold(event.title);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    combined.push(event);
+  }
+
+  const events = combined.sort((a, b) => yearOf(b.date) - yearOf(a.date));
+
+  const getTypeColor = (type: EventType | string) => {
     switch (type) {
       case 'festival':
         return 'bg-pink-500/20 text-pink-300 border-pink-500/30';
@@ -43,8 +75,11 @@ export default function ExperienciaPage() {
     }
   };
 
-  const getTypeLabel = (type: EventType) => {
-    return t.experience.types[type];
+  const getTypeLabel = (type: EventType | string) => {
+    if (type in t.experience.types) {
+      return t.experience.types[type as EventType];
+    }
+    return type;
   };
 
   return (

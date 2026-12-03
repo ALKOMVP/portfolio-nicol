@@ -1,11 +1,19 @@
 // Utilidades para interactuar con Google Drive a través de Cloudflare Pages Functions
 
 import type { AboutCopy, AboutLanguage } from '@/lib/about-bio';
+import type { DriveEvent } from '@/lib/experience-drive';
 
 export type AboutBios = Partial<Record<AboutLanguage, AboutCopy>>;
 
 export type AboutDriveResult =
   | { status: 'ok'; bios: AboutBios }
+  | { status: 'missing' }
+  | { status: 'error' };
+
+export type ExperienceByLanguage = Partial<Record<AboutLanguage, DriveEvent[]>>;
+
+export type ExperienceDriveResult =
+  | { status: 'ok'; events: ExperienceByLanguage }
   | { status: 'missing' }
   | { status: 'error' };
 
@@ -117,6 +125,38 @@ export async function getGoogleDriveAbout(): Promise<AboutDriveResult> {
     return { status: 'ok', bios };
   } catch (error) {
     console.error('Error fetching Google Drive about text:', error);
+    return { status: 'error' };
+  }
+}
+
+export async function getGoogleDriveExperience(): Promise<ExperienceDriveResult> {
+  try {
+    const response = await fetch(`/api/drive/experience?t=${Date.now()}`);
+
+    if (response.status === 404) {
+      return { status: 'missing' };
+    }
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      if (errorData.error === 'GOOGLE_DRIVE_EXPERIENCE_FOLDER_ID not configured') {
+        return { status: 'missing' };
+      }
+      console.error('Failed to fetch Google Drive experience:', {
+        status: response.status,
+        error: errorData,
+      });
+      return { status: 'error' };
+    }
+
+    const events = await response.json();
+    if (!events || typeof events !== 'object' || Array.isArray(events)) {
+      return { status: 'error' };
+    }
+
+    return { status: 'ok', events };
+  } catch (error) {
+    console.error('Error fetching Google Drive experience:', error);
     return { status: 'error' };
   }
 }
