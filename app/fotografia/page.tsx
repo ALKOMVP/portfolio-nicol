@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { getGoogleDrivePhotos } from '@/lib/api-storage';
 import { useLanguage } from '@/contexts/LanguageContext';
+import DriveLoader from '@/components/DriveLoader';
 
 interface PhotoFile {
   id: string;
@@ -86,12 +87,11 @@ export default function FotografiaPage() {
           </p>
         </div>
 
-        {isInitializing && (
-          <div className="text-center text-gray-400 mb-8">{t.photography.loading}</div>
-        )}
-
-        {/* Grid de fotos */}
-        {!isInitializing && drivePhotos.length === 0 ? (
+        {isInitializing ? (
+          <div className="glass rounded-2xl px-4">
+            <DriveLoader label={t.photography.loading} />
+          </div>
+        ) : drivePhotos.length === 0 ? (
           <div className="text-center py-20">
             <p className="text-gray-500 text-xl">
               {t.photography.noPhotos}

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { getGoogleDriveExperience, type ExperienceByLanguage } from '@/lib/api-storage';
 import { fold, yearOf } from '@/lib/experience-drive';
+import DriveLoader from '@/components/DriveLoader';
 
 type EventType = 'festival' | 'theater' | 'cultural' | 'convention' | 'research' | 'residency';
 
@@ -19,24 +20,27 @@ interface Event {
 export default function ExperienciaPage() {
   const { t, language } = useLanguage();
   const [fromDrive, setFromDrive] = useState<ExperienceByLanguage>({});
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     let stop = false;
 
-    const load = async () => {
+    const load = async (isFirst = false) => {
       const result = await getGoogleDriveExperience();
       if (cancelled) return;
       if (result.status === 'missing') {
         stop = true;
+        if (isFirst) setLoading(false);
         return;
       }
       if (result.status === 'ok') setFromDrive(result.events);
+      if (isFirst) setLoading(false);
     };
 
-    load();
+    load(true);
     const interval = setInterval(() => {
-      if (!stop) load();
+      if (!stop) load(false);
     }, 20000);
 
     return () => {
@@ -96,7 +100,11 @@ export default function ExperienciaPage() {
           </p>
         </div>
 
-        {/* Timeline */}
+        {loading ? (
+          <div className="glass rounded-2xl px-4">
+            <DriveLoader label="Cargando experiencia…" />
+          </div>
+        ) : (
         <div className="relative">
           {/* Línea vertical */}
           <div className="absolute left-8 md:left-1/2 top-0 bottom-0 w-0.5 bg-gradient-to-b from-white/20 via-white/10 to-transparent"></div>
@@ -139,6 +147,7 @@ export default function ExperienciaPage() {
             ))}
           </div>
         </div>
+        )}
       </div>
     </div>
   );

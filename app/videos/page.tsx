@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { getGoogleDriveVideos } from '@/lib/api-storage';
 import { useLanguage } from '@/contexts/LanguageContext';
+import DriveLoader from '@/components/DriveLoader';
 
 interface VideoFile {
   id: string;
@@ -89,12 +90,11 @@ export default function VideosPage() {
           </p>
         </div>
 
-        {isInitializing && (
-          <div className="text-center text-gray-400 mb-8">{t.videos.loading}</div>
-        )}
-
-        {/* Grid de videos */}
-        {!isInitializing && driveVideos.length === 0 ? (
+        {isInitializing ? (
+          <div className="glass rounded-2xl px-4">
+            <DriveLoader label={t.videos.loading} />
+          </div>
+        ) : driveVideos.length === 0 ? (
           <div className="text-center py-20">
             <p className="text-gray-500 text-xl">
               {t.videos.noVideos}
