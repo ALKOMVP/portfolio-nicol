@@ -15,16 +15,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguageState] = useState<Language>('es');
 
   useEffect(() => {
-    // Cargar idioma guardado en localStorage o detectar del navegador
+    // Default: español (Docs en ES). Solo cambia si el usuario eligió otro idioma.
     const savedLang = localStorage.getItem('language') as Language;
     if (savedLang && ['es', 'en', 'pt'].includes(savedLang)) {
       setLanguageState(savedLang);
-    } else {
-      // Detectar idioma del navegador
-      const browserLang = navigator.language.split('-')[0];
-      if (browserLang === 'en' || browserLang === 'pt') {
-        setLanguageState(browserLang);
-      }
     }
   }, []);
 

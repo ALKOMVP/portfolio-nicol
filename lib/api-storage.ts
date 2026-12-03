@@ -34,7 +34,7 @@ interface StoredFile {
 
 export async function getGoogleDriveVideos(): Promise<StoredFile[]> {
   try {
-    const response = await fetch('/api/drive/videos');
+    const response = await fetch(`/api/drive/videos?t=${Date.now()}`);
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));

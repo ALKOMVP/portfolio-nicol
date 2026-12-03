@@ -2,51 +2,79 @@
 
 import { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { getGoogleDriveAbout, type AboutBios } from '@/lib/api-storage';
+import { getGoogleDriveAbout } from '@/lib/api-storage';
+import { translateFromSpanish } from '@/lib/translate-text';
 import DriveLoader from '@/components/DriveLoader';
 
 export default function AboutPage() {
   const { t, language } = useLanguage();
   const [isExpanded, setIsExpanded] = useState(false);
-  const [bios, setBios] = useState<AboutBios>({});
+  const [mini, setMini] = useState('');
+  const [full, setFull] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     let stop = false;
 
-    const load = async (isFirst = false) => {
-      const result = await getGoogleDriveAbout();
-      if (cancelled) return;
-      if (result.status === 'missing') {
-        stop = true;
-        if (isFirst) setLoading(false);
+    const applySpanish = async (esMini: string, esFull: string) => {
+      if (language === 'es') {
+        if (!cancelled) {
+          setMini(esMini);
+          setFull(esFull);
+          setLoading(false);
+        }
         return;
       }
-      if (result.status === 'ok') setBios(result.bios);
-      if (isFirst) setLoading(false);
+
+      if (!cancelled) setLoading(true);
+      const [trMini, trFull] = await Promise.all([
+        translateFromSpanish(esMini, language),
+        esFull ? translateFromSpanish(esFull, language) : Promise.resolve(''),
+      ]);
+      if (cancelled) return;
+      setMini(trMini);
+      setFull(trFull);
+      setLoading(false);
     };
 
-    load(true);
+    const load = async () => {
+      const result = await getGoogleDriveAbout();
+      if (cancelled) return;
+
+      if (result.status === 'missing') {
+        stop = true;
+        setMini(t.about.miniBio);
+        setFull(t.about.fullBio);
+        setLoading(false);
+        return;
+      }
+
+      if (result.status !== 'ok') {
+        setMini(t.about.miniBio);
+        setFull(t.about.fullBio);
+        setLoading(false);
+        return;
+      }
+
+      const es = result.bios.es;
+      const esMini = es?.mini || t.about.miniBio;
+      const esFull = es?.full || t.about.fullBio;
+      await applySpanish(esMini, esFull);
+    };
+
+    load();
     const interval = setInterval(() => {
-      if (!stop) load(false);
+      if (!stop) load();
     }, 20000);
 
     return () => {
       cancelled = true;
       clearInterval(interval);
     };
-  }, []);
+  }, [language, t.about.fullBio, t.about.miniBio]);
 
-  // Los Docs están en español: si el idioma UI no tiene copy, usamos el español de Drive.
-  const fromDrive = bios[language] || bios.es;
-  const mini = fromDrive?.mini || t.about.miniBio;
-  const full = fromDrive?.full.trim() ? fromDrive.full : t.about.fullBio;
   const hasFull = full.trim().length > 0;
-
-  const handleToggle = () => {
-    setIsExpanded(!isExpanded);
-  };
 
   return (
     <div className="min-h-screen pt-16 pb-20 px-4 sm:px-6 lg:px-8">
@@ -63,9 +91,7 @@ export default function AboutPage() {
           ) : (
             <div className="prose prose-invert max-w-none">
               <div className={`transition-all duration-500 ease-in-out ${isExpanded ? 'mb-6' : ''}`}>
-                <p className="text-lg md:text-xl text-gray-300 leading-relaxed">
-                  {mini}
-                </p>
+                <p className="text-lg md:text-xl text-gray-300 leading-relaxed">{mini}</p>
               </div>
 
               {hasFull && (
@@ -92,7 +118,7 @@ export default function AboutPage() {
               {hasFull && (
                 <div className="mt-8 flex justify-center">
                   <button
-                    onClick={handleToggle}
+                    onClick={() => setIsExpanded((v) => !v)}
                     className="px-6 py-3 bg-white/10 hover:bg-white/20 rounded-lg hover-glow font-medium transition-all flex items-center gap-2 group"
                   >
                     <span>{isExpanded ? t.about.seeLess : t.about.seeMore}</span>

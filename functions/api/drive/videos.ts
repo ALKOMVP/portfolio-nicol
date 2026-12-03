@@ -24,7 +24,7 @@ export async function onRequestGet(context: {
     // Construir URL de la API de Google Drive
     // q parameter busca archivos de video en la carpeta específica
     const query = `'${folderId}' in parents and mimeType contains 'video' and trashed=false`;
-    const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id,name,mimeType,size,createdTime,modifiedTime)&orderBy=createdTime desc${apiKey ? `&key=${apiKey}` : ''}`;
+    const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id,name,mimeType,size,createdTime,modifiedTime,thumbnailLink)&orderBy=createdTime desc${apiKey ? `&key=${apiKey}` : ''}`;
 
     const response = await fetch(url);
 
@@ -51,20 +51,21 @@ export async function onRequestGet(context: {
 
     // Convertir a formato compatible con el frontend
     const videos = files.map((file: any) => {
-      // URL de visualización en iframe (preview de Google Drive)
       const viewUrl = `https://drive.google.com/file/d/${file.id}/preview`;
-      // URL directa para video (mejor calidad, requiere que el archivo esté compartido públicamente)
       const directUrl = `https://drive.google.com/uc?export=download&id=${file.id}`;
-      // URL alternativa usando uc?export=view (puede funcionar mejor en algunos casos)
       const alternativeUrl = `https://drive.google.com/uc?export=view&id=${file.id}`;
+      const thumbnailUrl = file.thumbnailLink
+        ? String(file.thumbnailLink).replace(/=s\d+/, '=s800')
+        : `https://drive.google.com/thumbnail?id=${file.id}&sz=w800`;
 
       return {
         id: `drive-${file.id}`,
         name: file.name,
-        url: viewUrl, // URL de preview para iframe (recomendado)
-        directUrl: directUrl, // URL directa para descarga/reproducción
-        alternativeUrl: alternativeUrl, // URL alternativa
+        url: viewUrl,
+        directUrl,
+        alternativeUrl,
         downloadUrl: directUrl,
+        viewUrl: thumbnailUrl,
         type: 'video',
         source: 'google-drive',
         size: file.size,

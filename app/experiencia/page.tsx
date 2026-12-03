@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { getGoogleDriveExperience, type ExperienceByLanguage } from '@/lib/api-storage';
-import { fold, yearOf } from '@/lib/experience-drive';
+import { getGoogleDriveExperience } from '@/lib/api-storage';
+import { fold, yearOf, type DriveEvent } from '@/lib/experience-drive';
+import { translateFromSpanish } from '@/lib/translate-text';
 import DriveLoader from '@/components/DriveLoader';
 
 type EventType = 'festival' | 'theater' | 'cultural' | 'convention' | 'research' | 'residency';
@@ -19,47 +20,81 @@ interface Event {
 
 export default function ExperienciaPage() {
   const { t, language } = useLanguage();
-  const [fromDrive, setFromDrive] = useState<ExperienceByLanguage>({});
+  const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     let stop = false;
 
-    const load = async (isFirst = false) => {
-      const result = await getGoogleDriveExperience();
-      if (cancelled) return;
-      if (result.status === 'missing') {
-        stop = true;
-        if (isFirst) setLoading(false);
-        return;
-      }
-      if (result.status === 'ok') setFromDrive(result.events);
-      if (isFirst) setLoading(false);
+    const normalize = (list: Event[]): Event[] => {
+      const seen = new Set<string>();
+      return list
+        .filter((event) => {
+          const key = fold(event.title);
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+        .sort((a, b) => yearOf(b.date) - yearOf(a.date));
     };
 
-    load(true);
+    const translateEvents = async (source: Event[]): Promise<Event[]> => {
+      if (language === 'es') return source;
+
+      return Promise.all(
+        source.map(async (event) => {
+          const [title, location, description] = await Promise.all([
+            translateFromSpanish(event.title, language),
+            translateFromSpanish(event.location, language),
+            translateFromSpanish(event.description, language),
+          ]);
+          return { ...event, title, location, description };
+        })
+      );
+    };
+
+    const load = async () => {
+      if (!cancelled) setLoading(true);
+
+      const result = await getGoogleDriveExperience();
+      if (cancelled) return;
+
+      if (result.status === 'missing') {
+        stop = true;
+        const fallback = normalize(t.experience.events as Event[]);
+        setEvents(await translateEvents(fallback));
+        setLoading(false);
+        return;
+      }
+
+      if (result.status !== 'ok') {
+        const fallback = normalize(t.experience.events as Event[]);
+        setEvents(await translateEvents(fallback));
+        setLoading(false);
+        return;
+      }
+
+      const spanish: DriveEvent[] = result.events.es ?? [];
+      const source =
+        spanish.length > 0
+          ? normalize(spanish as Event[])
+          : normalize(t.experience.events as Event[]);
+
+      setEvents(await translateEvents(source));
+      if (!cancelled) setLoading(false);
+    };
+
+    load();
     const interval = setInterval(() => {
-      if (!stop) load(false);
+      if (!stop) load();
     }, 20000);
 
     return () => {
       cancelled = true;
       clearInterval(interval);
     };
-  }, []);
-
-  const driveEvents = fromDrive[language] ?? fromDrive.es ?? [];
-  const source = driveEvents.length > 0 ? driveEvents : (t.experience.events as Event[]);
-  const seen = new Set<string>();
-  const events = source
-    .filter((event) => {
-      const key = fold(event.title);
-      if (!key || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .sort((a, b) => yearOf(b.date) - yearOf(a.date));
+  }, [language, t.experience.events]);
 
   const getTypeColor = (type: EventType | string) => {
     switch (type) {
@@ -90,14 +125,11 @@ export default function ExperienciaPage() {
   return (
     <div className="min-h-screen pt-16 pb-20 px-4 sm:px-6 lg:px-8">
       <div className="max-w-5xl mx-auto">
-        {/* Header */}
         <div className="text-center mb-12 mt-8">
           <h1 className="text-5xl md:text-6xl font-bold mb-4 gradient-text">
             {t.experience.title}
           </h1>
-          <p className="text-gray-400 text-lg">
-            {t.experience.subtitle}
-          </p>
+          <p className="text-gray-400 text-lg">{t.experience.subtitle}</p>
         </div>
 
         {loading ? (
@@ -105,48 +137,44 @@ export default function ExperienciaPage() {
             <DriveLoader label="Cargando experiencia…" />
           </div>
         ) : (
-        <div className="relative">
-          {/* Línea vertical */}
-          <div className="absolute left-8 md:left-1/2 top-0 bottom-0 w-0.5 bg-gradient-to-b from-white/20 via-white/10 to-transparent"></div>
+          <div className="relative">
+            <div className="absolute left-8 md:left-1/2 top-0 bottom-0 w-0.5 bg-gradient-to-b from-white/20 via-white/10 to-transparent"></div>
 
-          {/* Eventos */}
-          <div className="space-y-12">
-            {events.map((event, index) => (
-              <div
-                key={event.id}
-                className={`relative flex items-start ${
-                  index % 2 === 0 ? 'md:flex-row' : 'md:flex-row-reverse'
-                }`}
-              >
-                {/* Punto en la línea */}
-                <div className="absolute left-8 md:left-1/2 transform -translate-x-1/2 w-4 h-4 bg-white rounded-full border-2 border-black z-10"></div>
-
-                {/* Contenido del evento */}
+            <div className="space-y-12">
+              {events.map((event, index) => (
                 <div
-                  className={`ml-20 md:ml-0 md:w-5/12 ${
-                    index % 2 === 0 ? 'md:mr-auto md:pr-8' : 'md:ml-auto md:pl-8'
+                  key={event.id}
+                  className={`relative flex items-start ${
+                    index % 2 === 0 ? 'md:flex-row' : 'md:flex-row-reverse'
                   }`}
                 >
-                  <div className="glass rounded-lg p-6 hover-glow">
-                    <div className="flex items-center gap-3 mb-3 flex-wrap">
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-medium border ${getTypeColor(
-                          event.type
-                        )}`}
-                      >
-                        {getTypeLabel(event.type)}
-                      </span>
-                      <span className="text-gray-400 text-sm">{event.date}</span>
+                  <div className="absolute left-8 md:left-1/2 transform -translate-x-1/2 w-4 h-4 bg-white rounded-full border-2 border-black z-10"></div>
+
+                  <div
+                    className={`ml-20 md:ml-0 md:w-5/12 ${
+                      index % 2 === 0 ? 'md:mr-auto md:pr-8' : 'md:ml-auto md:pl-8'
+                    }`}
+                  >
+                    <div className="glass rounded-lg p-6 hover-glow">
+                      <div className="flex items-center gap-3 mb-3 flex-wrap">
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-medium border ${getTypeColor(
+                            event.type
+                          )}`}
+                        >
+                          {getTypeLabel(event.type)}
+                        </span>
+                        <span className="text-gray-400 text-sm">{event.date}</span>
+                      </div>
+                      <h3 className="text-2xl font-bold mb-2">{event.title}</h3>
+                      <p className="text-gray-300 mb-3">{event.location}</p>
+                      <p className="text-gray-400">{event.description}</p>
                     </div>
-                    <h3 className="text-2xl font-bold mb-2">{event.title}</h3>
-                    <p className="text-gray-300 mb-3">{event.location}</p>
-                    <p className="text-gray-400">{event.description}</p>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
         )}
       </div>
     </div>
