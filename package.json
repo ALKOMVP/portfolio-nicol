@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test:photos": "node scripts/test-photos-api.js"
+    "test:photos": "node scripts/test-photos-api.js",
+    "deploy": "wrangler deploy",
+    "pages:deploy": "wrangler pages deploy out --project-name=portfolio-nicol"
   },
   "dependencies": {
     "next": "^14.2.5",
@@ -15,7 +17,8 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20251213.0",
+    "@cloudflare/workers-types": "^5.20261201.1",
+    "wrangler": "^4.170.0",
     "@types/node": "^20.14.12",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",

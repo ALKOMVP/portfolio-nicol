@@ -1,4 +1,11 @@
 name = "portfolio-nicol"
+main = "worker/index.ts"
 compatibility_date = "2024-01-01"
-pages_build_output_dir = "out"
 
+# Sitio estático de Next (output: 'export' → carpeta out)
+# Las rutas /api/* las atiende worker/index.ts
+[assets]
+directory = "./out"
+binding = "ASSETS"
+html_handling = "force-trailing-slash"
+run_worker_first = ["/api", "/api/*"]
