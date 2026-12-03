@@ -1,5 +1,14 @@
 // Utilidades para interactuar con Google Drive a través de Cloudflare Pages Functions
 
+import type { AboutCopy, AboutLanguage } from '@/lib/about-bio';
+
+export type AboutBios = Partial<Record<AboutLanguage, AboutCopy>>;
+
+export type AboutDriveResult =
+  | { status: 'ok'; bios: AboutBios }
+  | { status: 'missing' }
+  | { status: 'error' };
+
 interface StoredFile {
   id: string;
   name: string;
@@ -77,6 +86,38 @@ export async function getGoogleDrivePhotos(): Promise<StoredFile[]> {
   } catch (error) {
     console.error('❌ Error fetching Google Drive photos:', error);
     return [];
+  }
+}
+
+export async function getGoogleDriveAbout(): Promise<AboutDriveResult> {
+  try {
+    const response = await fetch(`/api/drive/about?t=${Date.now()}`);
+
+    if (response.status === 404) {
+      return { status: 'missing' };
+    }
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      if (errorData.error === 'GOOGLE_DRIVE_ABOUT_FOLDER_ID not configured') {
+        return { status: 'missing' };
+      }
+      console.error('Failed to fetch Google Drive about text:', {
+        status: response.status,
+        error: errorData,
+      });
+      return { status: 'error' };
+    }
+
+    const bios = await response.json();
+    if (!bios || typeof bios !== 'object' || Array.isArray(bios)) {
+      return { status: 'error' };
+    }
+
+    return { status: 'ok', bios };
+  } catch (error) {
+    console.error('Error fetching Google Drive about text:', error);
+    return { status: 'error' };
   }
 }
 
