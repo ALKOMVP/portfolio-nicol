@@ -1,4 +1,4 @@
-const DEFAULT_VIDEOS_FOLDER_ID = '18ef9eP5TwBPEiQxxF8yRtKsZJKj18ZtV';
+const DEFAULT_VIDEOS_FOLDER_ID = '1U2SPoBhdyh80mQYwIyHixJ4FK-jcrOl6';
 
 export async function onRequestGet(context: {
   request: Request;
